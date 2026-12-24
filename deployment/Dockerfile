@@ -26,8 +26,12 @@ RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
 # Copy app code
 COPY . .
 
-# Create required dirs
-RUN mkdir -p cache s3_all_docs docs
+# Run as an unprivileged user that owns only what the app writes to
+RUN useradd --create-home --uid 1000 app && \
+    mkdir -p cache s3_all_docs docs /home/app/.cache/huggingface && \
+    chown app:app /app && \
+    chown -R app:app cache s3_all_docs docs /home/app/.cache
+USER app
 
 EXPOSE 8000
 

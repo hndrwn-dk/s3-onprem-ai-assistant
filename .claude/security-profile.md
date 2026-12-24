@@ -1,0 +1,24 @@
+# Security profile
+
+- **Project type:** web-backend | cli
+- **Repo visibility:** public  (scans re-check with `gh`; this is the fallback)
+- **One-line purpose:** Self-hosted assistant that answers questions about on-prem S3 storage from local documents, using a local or hosted LLM.
+- **Trust boundaries / attackers:**
+  - Network clients of the FastAPI service (`api.py`), optionally authenticated with `X-API-Key`
+  - Users of the Streamlit UI (`streamlit_ui.py`), including uploaded documents and session provider settings
+  - Document contents in `docs/` (PDF, TXT, MD, JSON), which reach parsers and LLM prompts
+  - LLM provider endpoints and their responses
+- **Extra attack surfaces to prioritise:**
+  - File names and paths for upload and summarize (`validation.py`, `query_engine.py`)
+  - Vector index loading (`model_cache.py`)
+  - HTML rendered in the Streamlit UI
+  - Provider base URLs and outbound requests (`llm_factory.py`)
+  - GitHub Actions release workflow
+- **Sensitive data handled:** LLM provider API keys, API key for the REST service, internal storage documentation and bucket metadata
+- **Private dependencies not in this repo:** none
+- **Exclude paths:** venv/, cache/, s3_all_docs/, build/, dist/
+- **Test command:** `pip install -r requirements-minimal.txt && black --check . && pytest -q`
+- **Recent commits window:** 7 days
+- **Memory repo:** hndrwn-dk/security-memory
+- **Reporting:** memory-repo
+- **Timezone:** Asia/Singapore

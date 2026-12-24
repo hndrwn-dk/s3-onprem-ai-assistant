@@ -197,9 +197,11 @@ with st.sidebar:
     provider = st.selectbox(
         "LLM provider",
         options=list(VALID_PROVIDERS),
-        index=list(VALID_PROVIDERS).index(st.session_state.provider)
-        if st.session_state.provider in VALID_PROVIDERS
-        else 0,
+        index=(
+            list(VALID_PROVIDERS).index(st.session_state.provider)
+            if st.session_state.provider in VALID_PROVIDERS
+            else 0
+        ),
         format_func=lambda value: PROVIDER_LABELS.get(value, value),
     )
     if provider != st.session_state.provider:
@@ -237,9 +239,11 @@ with st.sidebar:
     st.session_state.search_mode = st.selectbox(
         "Search mode",
         options=list(VALID_SEARCH_MODES),
-        index=list(VALID_SEARCH_MODES).index(st.session_state.search_mode)
-        if st.session_state.search_mode in VALID_SEARCH_MODES
-        else 0,
+        index=(
+            list(VALID_SEARCH_MODES).index(st.session_state.search_mode)
+            if st.session_state.search_mode in VALID_SEARCH_MODES
+            else 0
+        ),
     )
     st.session_state.temperature = st.slider(
         "Temperature", 0.0, 1.0, float(st.session_state.temperature), 0.05
@@ -357,11 +361,13 @@ m1, m2, m3, m4 = st.columns(4)
 with m1:
     latency = meta.get("latency")
     st.markdown(
-        f'<div class="metric-card"><div class="metric-label">Last query</div>'
-        f'<div class="metric-value">{latency:.2f}s</div></div>'
-        if latency is not None
-        else '<div class="metric-card"><div class="metric-label">Last query</div>'
-        '<div class="metric-value">--</div></div>',
+        (
+            f'<div class="metric-card"><div class="metric-label">Last query</div>'
+            f'<div class="metric-value">{latency:.2f}s</div></div>'
+            if latency is not None
+            else '<div class="metric-card"><div class="metric-label">Last query</div>'
+            '<div class="metric-value">--</div></div>'
+        ),
         unsafe_allow_html=True,
     )
 with m2:

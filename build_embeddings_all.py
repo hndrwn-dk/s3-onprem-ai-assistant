@@ -1,10 +1,10 @@
 # build_embeddings_all.py (v2.2.6) - Speed Optimized
 
+import json
 import os
-import pickle
-from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain_community.vectorstores import FAISS
-from langchain.text_splitter import RecursiveCharacterTextSplitter
+from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 from utils import (
     load_documents_from_path,
     logger,
@@ -106,8 +106,10 @@ def build_vector_index():
     # Save chunks for debugging
     logger.info(f"Saving chunks to: {CHUNKS_PATH}")
     try:
-        with open(CHUNKS_PATH, "wb") as f:
-            pickle.dump(chunks, f)
+        with open(CHUNKS_PATH, "w", encoding="utf-8") as f:
+            for chunk in chunks:
+                record = {"text": chunk.page_content, "metadata": chunk.metadata}
+                f.write(json.dumps(record, default=str) + "\n")
         logger.info("Chunks saved successfully")
     except Exception as e:
         logger.error(f"Failed to save chunks: {e}")

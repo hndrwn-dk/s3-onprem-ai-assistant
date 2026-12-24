@@ -131,6 +131,11 @@ def resolve_settings(overrides: Optional[Dict[str, Any]] = None) -> Dict[str, An
     return settings
 
 
+def _require_https(url: str, name: str) -> None:
+    if not url.lower().startswith("https://"):
+        raise LLMError(f"{name} must start with https://")
+
+
 def _client_cache_key(settings: Dict[str, Any]) -> tuple:
     secret = settings.get("api_key") or ""
     digest = hashlib.sha256(secret.encode("utf-8")).hexdigest()[:16]
@@ -240,6 +245,7 @@ class LLMClient:
                     raise LLMError(
                         "Azure OpenAI requires AZURE_OPENAI_ENDPOINT and a deployment name."
                     )
+                _require_https(endpoint, "AZURE_OPENAI_ENDPOINT")
                 client = AzureOpenAI(
                     api_key=key,
                     azure_endpoint=endpoint,
@@ -291,8 +297,10 @@ class LLMClient:
                 "model": self.model,
                 "max_tokens": self.settings["num_predict"],
                 "messages": [{"role": "user", "content": prompt}],
-                "temperature": self.settings["temperature"],
             }
+            if "haiku" in self.model:
+                # Thinking counts toward max_tokens, which is small by default.
+                kwargs["thinking"] = {"type": "disabled"}
             if system:
                 kwargs["system"] = system
             with client.messages.stream(**kwargs) as stream:
@@ -384,6 +392,7 @@ def provider_health(overrides: Optional[Dict[str, Any]] = None) -> Dict[str, Any
             if not endpoint or not settings.get("azure_deployment"):
                 result["detail"] = "Azure endpoint or deployment is not configured"
             else:
+                _require_https(endpoint, "AZURE_OPENAI_ENDPOINT")
                 url = (
                     f"{endpoint}/openai/models"
                     f"?api-version={settings.get('azure_api_version')}"
@@ -410,9 +419,9 @@ def provider_health(overrides: Optional[Dict[str, Any]] = None) -> Dict[str, Any
                 result["ok"] = True
                 result["detail"] = f"{provider} is reachable"
             else:
-                result[
-                    "detail"
-                ] = f"{provider} health check failed ({resp.status_code})"
+                result["detail"] = (
+                    f"{provider} health check failed ({resp.status_code})"
+                )
     except requests.RequestException as exc:
         result["detail"] = f"{provider} unreachable: {exc}"
     except Exception as exc:

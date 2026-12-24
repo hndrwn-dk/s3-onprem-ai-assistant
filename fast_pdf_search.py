@@ -8,12 +8,13 @@ import sys
 import time
 from pathlib import Path
 
+import pypdf
 
-def _extract_page_hits(reader, pdf_file, query, max_results, page_limit=None):
+
+def _extract_page_hits(reader, pdf_file, query, max_results):
     results = []
-    pages = reader.pages[:page_limit] if page_limit else reader.pages
     query_lower = query.lower()
-    for page_num, page in enumerate(pages):
+    for page_num, page in enumerate(reader.pages):
         page_text = page.extract_text() or ""
         if query_lower in page_text.lower():
             query_pos = page_text.lower().find(query_lower)
@@ -44,30 +45,13 @@ def collect_pdf_matches(query, max_results=5, verbose=False):
         if verbose:
             print(f"Checking: {pdf_file.name}")
         try:
-            try:
-                import PyPDF2
-
-                with open(pdf_file, "rb") as handle:
-                    reader = PyPDF2.PdfReader(handle)
-                    results.extend(
-                        _extract_page_hits(
-                            reader, pdf_file, query, max_results - len(results)
-                        )
+            with open(pdf_file, "rb") as handle:
+                reader = pypdf.PdfReader(handle)
+                results.extend(
+                    _extract_page_hits(
+                        reader, pdf_file, query, max_results - len(results)
                     )
-            except ImportError:
-                import pypdf
-
-                with open(pdf_file, "rb") as handle:
-                    reader = pypdf.PdfReader(handle)
-                    results.extend(
-                        _extract_page_hits(
-                            reader,
-                            pdf_file,
-                            query,
-                            max_results - len(results),
-                            page_limit=20,
-                        )
-                    )
+                )
         except Exception as exc:
             if verbose:
                 print(f"  Error reading {pdf_file.name}: {exc}")

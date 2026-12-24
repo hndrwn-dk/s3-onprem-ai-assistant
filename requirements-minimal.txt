@@ -2,16 +2,20 @@
 # Only includes dependencies needed for basic import checks
 
 # Core LangChain dependencies (required by utils.py)
-langchain-community==0.0.13
-langchain-core==0.1.12
+langchain-community==0.4.2
+langchain-core==1.9.6
 
 # Required by langchain-community
-numpy==1.24.3
-requests==2.31.0
-pydantic==2.5.2
-pyyaml==6.0.1
-python-dotenv==1.0.0
+numpy==2.4.6
+requests==2.34.2
+urllib3==2.8.1
+pydantic==2.14.4
+pyyaml==6.0.5
+python-dotenv==1.2.4
+
+# PDF search
+pypdf==7.4.2
 
 # Development and linting tools (used by CI)
-black==23.12.1
-pytest==7.4.3
+black==26.12.0
+pytest==9.2.0

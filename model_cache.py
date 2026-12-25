@@ -17,7 +17,8 @@ class ModelCache:
     _embeddings = None
     _vector_store = None
     _load_times = {}
-    _lock = threading.Lock()
+    # Reentrant: get_vector_store() calls get_embeddings() while holding it.
+    _lock = threading.RLock()
 
     @classmethod
     def get_llm(cls, overrides=None):
@@ -69,10 +70,7 @@ class ModelCache:
                     start_time = time.time()
                     try:
                         # Import here to avoid circular imports
-                        from utils import (
-                            check_vector_index_exists,
-                            ensure_documents_for_embedding,
-                        )
+                        from utils import check_vector_index_exists
 
                         # First check if vector index exists
                         logger.info(f"Checking vector index at {VECTOR_INDEX_PATH}...")

@@ -1,6 +1,8 @@
 # tests/test_hardening.py
 
+import importlib.util
 import json
+import threading
 from unittest.mock import patch
 
 import pytest
@@ -166,3 +168,39 @@ def test_configured_key_stays_with_configured_endpoint(
     assert key(**{url_field: configured + "/"}) == "configured-key"
     assert key(**{url_field: "https://other.example/v1"}) == ""
     assert key(**{url_field: "https://other.example/v1", "api_key": "own"}) == "own"
+
+
+def test_vector_store_first_load_completes(monkeypatch):
+    pytest.importorskip("langchain_community")
+    pytest.importorskip("langchain_huggingface")
+    import utils
+
+    # A private copy of the module keeps the shared ModelCache state and lock untouched.
+    spec = importlib.util.find_spec("model_cache")
+    model_cache = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(model_cache)
+    cache = model_cache.ModelCache
+    embeddings, store = object(), object()
+    loads = []
+
+    class FakeFAISS:
+        @staticmethod
+        def load_local(path, loaded_embeddings, **kwargs):
+            loads.append(loaded_embeddings)
+            return store
+
+    monkeypatch.setattr(utils, "check_vector_index_exists", lambda: True)
+    monkeypatch.setattr(model_cache, "FAISS", FakeFAISS)
+    monkeypatch.setattr(model_cache, "HuggingFaceEmbeddings", lambda **kw: embeddings)
+    assert cache._embeddings is None
+
+    results = []
+    worker = threading.Thread(
+        target=lambda: results.append(cache.get_vector_store()), daemon=True
+    )
+    worker.start()
+    worker.join(timeout=10)
+
+    assert not worker.is_alive(), "get_vector_store() did not finish"
+    assert results == [store]
+    assert loads == [embeddings]

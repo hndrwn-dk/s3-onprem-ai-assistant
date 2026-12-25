@@ -298,8 +298,9 @@ with st.sidebar:
 
                 build_vector_index()
                 ModelCache.reset_vector_store()
-                ModelCache.get_vector_store()
-                st.success("Knowledge base updated")
+                st.success(
+                    "Index saved. You can chat now. Vector search will load the index on the first Auto/Vector query."
+                )
             except Exception as exc:
                 st.error(display_text(f"Index rebuild failed: {exc}"))
 

@@ -88,7 +88,10 @@ class ModelCache:
                             "Vector index files found. Loading embeddings model..."
                         )
                         embeddings = cls.get_embeddings()
-                        logger.info(f"Loading FAISS index from {VECTOR_INDEX_PATH}...")
+                        logger.info(
+                            "Embeddings ready. Loading FAISS index from %s ...",
+                            VECTOR_INDEX_PATH,
+                        )
                         try:
                             # Try with allow_dangerous_deserialization for newer langchain versions
                             cls._vector_store = FAISS.load_local(
@@ -113,18 +116,6 @@ class ModelCache:
                         cls._vector_store = None
                         cls._load_times["vector_store_error"] = str(e)
                         logger.error(f"Vector store loading failed: {e}")
-
-                        # Provide helpful diagnostics
-                        from utils import ensure_documents_for_embedding
-
-                        if ensure_documents_for_embedding():
-                            logger.info(
-                                "Documents are available - run 'python build_embeddings_all.py' to build vector index"
-                            )
-                        else:
-                            logger.warning(
-                                "No documents found for vector search - system will fall back to text search"
-                            )
         return cls._vector_store
 
     @classmethod

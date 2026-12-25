@@ -173,6 +173,9 @@ def _is_local_host(host: str) -> bool:
 
 def _check_base_url(url: str) -> None:
     """Allow plain HTTP only to local hosts and those in LLM_HTTP_HOSTS."""
+    # URL parsers disagree on these characters, so the host would be ambiguous.
+    if "\\" in url or any(char.isspace() for char in url):
+        raise LLMError("Base URL must not contain backslashes or spaces.")
     try:
         parts = urlsplit(url)
         host = (parts.hostname or "").rstrip(".")

@@ -100,6 +100,8 @@ REFUSED = [
     "http://134744072/v1",
     "http://localhost.example.com/v1",
     "http://localhost@llm.example.com/v1",
+    "http://llm.example.com\\@localhost/v1",
+    "http://llm.example.com\t@localhost/v1",
     "http://other.listed.example.com/v1",
     "http://[bad",
     "ftp://localhost",

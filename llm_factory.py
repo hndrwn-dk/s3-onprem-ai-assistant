@@ -5,9 +5,10 @@ from __future__ import annotations
 import hashlib
 import ipaddress
 import json
+import re
 import threading
 from typing import Any, Dict, Iterator, Optional
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urlunsplit
 
 import requests
 
@@ -43,6 +44,13 @@ from utils import logger
 
 _clients: Dict[tuple, "LLMClient"] = {}
 _lock = threading.Lock()
+
+# The host must be plain ASCII with no user info, so every HTTP client reads the
+# same one. Clients differ on escapes, Unicode dots and backslashes.
+_PLAIN_HTTP = re.compile(
+    r"http://([a-z0-9._-]+|\[[0-9a-f:.]+\])(?::[0-9]+)?(?:[/?#].*)?",
+    re.IGNORECASE | re.ASCII,
+)
 
 
 class LLMError(RuntimeError):
@@ -173,18 +181,13 @@ def _is_local_host(host: str) -> bool:
 
 def _check_base_url(url: str) -> None:
     """Allow plain HTTP only to local hosts and those in LLM_HTTP_HOSTS."""
-    # URL parsers disagree on these characters, so the host would be ambiguous.
-    if "\\" in url or any(char.isspace() for char in url):
-        raise LLMError("Base URL must not contain backslashes or spaces.")
-    try:
-        parts = urlsplit(url)
-        host = (parts.hostname or "").rstrip(".")
-    except ValueError as exc:
-        raise LLMError(f"Base URL is not valid: {exc}") from exc
-    if parts.scheme == "https" and host:
+    if url.lower().startswith("https://"):
         return
-    if parts.scheme == "http" and (_is_local_host(host) or host in LLM_HTTP_HOSTS):
-        return
+    match = _PLAIN_HTTP.fullmatch(url)
+    if match:
+        host = match.group(1).strip("[]").rstrip(".").lower()
+        if _is_local_host(host) or host in LLM_HTTP_HOSTS:
+            return
     raise LLMError(
         "Base URL must start with https://. Plain HTTP is accepted for local and "
         "private hosts, and for host names listed in LLM_HTTP_HOSTS."

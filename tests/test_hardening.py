@@ -6,7 +6,12 @@ from unittest.mock import patch
 import pytest
 
 from fast_pdf_search import collect_pdf_matches
-from llm_factory import LLMError, get_llm_client, provider_health
+from llm_factory import (
+    LLMError,
+    get_llm_client,
+    provider_health,
+    resolve_settings,
+)
 
 AZURE = {
     "provider": "azure",
@@ -131,3 +136,33 @@ def test_index_build_writes_json_chunks(tmp_path, monkeypatch):
     assert store.similarity_search("purge a bucket", k=1)[0].metadata == {
         "source": "a.txt"
     }
+
+
+@pytest.mark.parametrize(
+    "provider, key_name, url_field, url_name",
+    [
+        ("openai", "OPENAI_API_KEY", "base_url", "OPENAI_BASE_URL"),
+        ("groq", "GROQ_API_KEY", "base_url", "GROQ_BASE_URL"),
+        (
+            "openai_compat",
+            "OPENAI_COMPAT_API_KEY",
+            "base_url",
+            "OPENAI_COMPAT_BASE_URL",
+        ),
+        ("azure", "AZURE_OPENAI_API_KEY", "azure_endpoint", "AZURE_OPENAI_ENDPOINT"),
+    ],
+)
+def test_configured_key_stays_with_configured_endpoint(
+    monkeypatch, provider, key_name, url_field, url_name
+):
+    configured = "https://llm.example.com/v1"
+    monkeypatch.setattr(f"llm_factory.{key_name}", "configured-key")
+    monkeypatch.setattr(f"llm_factory.{url_name}", configured)
+
+    def key(**overrides):
+        return resolve_settings({"provider": provider, **overrides})["api_key"]
+
+    assert key() == "configured-key"
+    assert key(**{url_field: configured + "/"}) == "configured-key"
+    assert key(**{url_field: "https://other.example/v1"}) == ""
+    assert key(**{url_field: "https://other.example/v1", "api_key": "own"}) == "own"

@@ -226,7 +226,8 @@ with st.sidebar:
         st.session_state.base_url = st.text_input(
             "Base URL",
             value=st.session_state.base_url,
-            help="Optional. Ollama host or OpenAI-compatible endpoint.",
+            help="Optional. Ollama host or OpenAI-compatible endpoint. "
+            "A custom endpoint needs its own API key.",
         )
     if provider == "azure":
         st.session_state.azure_endpoint = st.text_input(

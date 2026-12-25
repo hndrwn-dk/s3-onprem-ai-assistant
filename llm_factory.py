@@ -70,6 +70,18 @@ def normalize_ollama_base_url(url: Optional[str]) -> str:
     return value.rstrip("/")
 
 
+def _resolve_key(
+    overrides: Dict[str, Any], url_field: str, env_key: str, configured_url: str
+) -> str:
+    """Use the configured key only with the configured endpoint."""
+    if overrides.get("api_key"):
+        return overrides["api_key"]
+    url = _trim_host(overrides.get(url_field) or "")
+    if url and url != _trim_host(configured_url):
+        return ""
+    return env_key
+
+
 def resolve_settings(overrides: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Merge env defaults with optional session overrides. Never logs secrets."""
     overrides = overrides or {}
@@ -95,13 +107,16 @@ def resolve_settings(overrides: Optional[Dict[str, Any]] = None) -> Dict[str, An
         )
         settings["model"] = overrides.get("model") or MODEL
     elif provider == "openai":
-        settings["api_key"] = overrides.get("api_key") or OPENAI_API_KEY
-        settings["base_url"] = _trim_host(
-            overrides.get("base_url") or OPENAI_BASE_URL or "https://api.openai.com/v1"
+        configured_url = OPENAI_BASE_URL or "https://api.openai.com/v1"
+        settings["api_key"] = _resolve_key(
+            overrides, "base_url", OPENAI_API_KEY, configured_url
         )
+        settings["base_url"] = _trim_host(overrides.get("base_url") or configured_url)
         settings["model"] = overrides.get("model") or OPENAI_MODEL
     elif provider == "azure":
-        settings["api_key"] = overrides.get("api_key") or AZURE_OPENAI_API_KEY
+        settings["api_key"] = _resolve_key(
+            overrides, "azure_endpoint", AZURE_OPENAI_API_KEY, AZURE_OPENAI_ENDPOINT
+        )
         settings["azure_endpoint"] = _trim_host(
             overrides.get("azure_endpoint") or AZURE_OPENAI_ENDPOINT
         )
@@ -118,11 +133,15 @@ def resolve_settings(overrides: Optional[Dict[str, Any]] = None) -> Dict[str, An
         settings["api_key"] = overrides.get("api_key") or ANTHROPIC_API_KEY
         settings["model"] = overrides.get("model") or ANTHROPIC_MODEL
     elif provider == "groq":
-        settings["api_key"] = overrides.get("api_key") or GROQ_API_KEY
+        settings["api_key"] = _resolve_key(
+            overrides, "base_url", GROQ_API_KEY, GROQ_BASE_URL
+        )
         settings["base_url"] = _trim_host(overrides.get("base_url") or GROQ_BASE_URL)
         settings["model"] = overrides.get("model") or GROQ_MODEL
     elif provider == "openai_compat":
-        settings["api_key"] = overrides.get("api_key") or OPENAI_COMPAT_API_KEY
+        settings["api_key"] = _resolve_key(
+            overrides, "base_url", OPENAI_COMPAT_API_KEY, OPENAI_COMPAT_BASE_URL
+        )
         settings["base_url"] = _trim_host(
             overrides.get("base_url") or OPENAI_COMPAT_BASE_URL
         )

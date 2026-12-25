@@ -390,6 +390,8 @@ curl -H "X-API-Key: $API_KEY" -X POST localhost:8000/ask \
 # http://localhost:8501
 ```
 
+Ports are published on `127.0.0.1` only. The chat UI has no login, so put an authenticating reverse proxy in front of it, and set `API_KEY`, before giving other machines access.
+
 ---
 
 

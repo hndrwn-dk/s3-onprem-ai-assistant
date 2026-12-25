@@ -23,8 +23,8 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
     pip install --no-cache-dir -r requirements.txt
 
-# Copy app code
-COPY . .
+# Copy app code only
+COPY *.py ./
 
 # Run as an unprivileged user that owns only what the app writes to
 RUN useradd --create-home --uid 1000 app && \

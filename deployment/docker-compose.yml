@@ -32,7 +32,7 @@ services:
     image: ollama/ollama:latest
     restart: unless-stopped
     ports:
-      - "11434:11434"
+      - "127.0.0.1:11434:11434"
     volumes:
       - ollama:/root/.ollama
     environment:
@@ -46,7 +46,7 @@ services:
     environment:
       <<: *app-environment
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - ./cache:/app/cache
       - ./s3_all_docs:/app/s3_all_docs
@@ -64,7 +64,7 @@ services:
     environment:
       <<: *app-environment
     ports:
-      - "8501:8501"
+      - "127.0.0.1:8501:8501"
     volumes:
       - ./s3_all_docs:/app/s3_all_docs
       - ./docs:/app/docs

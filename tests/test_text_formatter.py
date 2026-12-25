@@ -1,5 +1,7 @@
 # tests/test_text_formatter.py
 
+import time
+
 import pytest
 
 from text_formatter import display_stream, display_text, smart_format_text
@@ -65,3 +67,32 @@ def test_display_stream_matches_display_text_at_every_split():
 def test_display_stream_does_not_hold_back_plain_text():
     chunks = ["Hello ", "world!", " Bye"]
     assert list(display_stream(chunks)) == ["Hello ", "world", "! Bye"]
+
+
+@pytest.mark.parametrize(
+    "unit",
+    [
+        "`",
+        "~",
+        "!",
+        "&#",
+        "&#0",
+        "``` ",
+        "~~~ ",
+        "~~~`",
+        "~~~ mermaid ",
+        "``` mermaid ",
+        "~~~&#109;",
+        "~~~\n",
+        "![",
+    ],
+)
+@pytest.mark.parametrize("prefix", ["", "```", "~~~"])
+@pytest.mark.parametrize("suffix", ["a", "a`", "mermaid\n"])
+def test_long_text_is_formatted_promptly(prefix, unit, suffix):
+    text = prefix + unit * (100_000 // len(unit)) + suffix
+    started = time.perf_counter()
+    expected = display_text(text)
+    assert "".join(display_stream([text])) == expected
+    assert "".join(display_stream(text)) == expected
+    assert time.perf_counter() - started < 10

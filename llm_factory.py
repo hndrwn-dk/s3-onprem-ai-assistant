@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import json
+import re
 import threading
 from typing import Any, Dict, Iterator, Optional
+from urllib.parse import urlunsplit
 
 import requests
 
@@ -19,6 +22,7 @@ from config import (
     GROQ_API_KEY,
     GROQ_BASE_URL,
     GROQ_MODEL,
+    LLM_HTTP_HOSTS,
     LLM_PROVIDER,
     LLM_TIMEOUT_SECONDS,
     MODEL,
@@ -41,6 +45,13 @@ from utils import logger
 _clients: Dict[tuple, "LLMClient"] = {}
 _lock = threading.Lock()
 
+# The host must be plain ASCII with no user info, so every HTTP client reads the
+# same one. Clients differ on escapes, Unicode dots and backslashes.
+_PLAIN_HTTP = re.compile(
+    r"http://([a-z0-9._-]+|\[[0-9a-f:.]+\])(?::[0-9]+)?(?:[/?#].*)?",
+    re.IGNORECASE | re.ASCII,
+)
+
 
 class LLMError(RuntimeError):
     """Raised when a provider cannot complete a request."""
@@ -61,7 +72,7 @@ def normalize_ollama_base_url(url: Optional[str]) -> str:
     if not value:
         value = "http://localhost:11434"
     if "://" not in value:
-        value = "http://" + value
+        value = urlunsplit(("http", value, "", "", ""))
     rest = value.split("://", 1)[1]
     if rest.startswith("0.0.0.0"):
         value = value.replace("://0.0.0.0", "://127.0.0.1", 1)
@@ -155,6 +166,34 @@ def _require_https(url: str, name: str) -> None:
         raise LLMError(f"{name} must start with https://")
 
 
+def _is_local_host(host: str) -> bool:
+    """True for loopback and private addresses and for local-only names."""
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        # Names without a dot, such as Compose services. Numeric forms like
+        # "134744072" are addresses in disguise, so a letter must come first.
+        return host[:1].isalpha() and (
+            "." not in host or host.endswith((".localhost", ".local", ".internal"))
+        )
+    return address.is_loopback or address.is_private
+
+
+def _check_base_url(url: str) -> None:
+    """Allow plain HTTP only to local hosts and those in LLM_HTTP_HOSTS."""
+    if url.lower().startswith("https://"):
+        return
+    match = _PLAIN_HTTP.fullmatch(url)
+    if match:
+        host = match.group(1).strip("[]").rstrip(".").lower()
+        if _is_local_host(host) or host in LLM_HTTP_HOSTS:
+            return
+    raise LLMError(
+        "Base URL must start with https://. Plain HTTP is accepted for local and "
+        "private hosts, and for host names listed in LLM_HTTP_HOSTS."
+    )
+
+
 def _client_cache_key(settings: Dict[str, Any]) -> tuple:
     secret = settings.get("api_key") or ""
     digest = hashlib.sha256(secret.encode("utf-8")).hexdigest()[:16]
@@ -205,6 +244,7 @@ class LLMClient:
         return key
 
     def _stream_ollama(self, prompt: str, system: Optional[str]) -> Iterator[str]:
+        _check_base_url(self.settings["base_url"])
         url = f"{self.settings['base_url']}/api/generate"
         payload = {
             "model": self.model,
@@ -278,6 +318,7 @@ class LLMClient:
                     "timeout": self.settings["timeout"],
                 }
                 if self.settings.get("base_url"):
+                    _check_base_url(self.settings["base_url"])
                     kwargs["base_url"] = self.settings["base_url"]
                 client = OpenAI(**kwargs)
                 model = self.model
@@ -384,6 +425,7 @@ def provider_health(overrides: Optional[Dict[str, Any]] = None) -> Dict[str, Any
 
     try:
         if provider == "ollama":
+            _check_base_url(settings["base_url"])
             url = f"{settings['base_url']}/api/tags"
             resp = requests.get(url, timeout=timeout)
             resp.raise_for_status()
@@ -428,6 +470,7 @@ def provider_health(overrides: Optional[Dict[str, Any]] = None) -> Dict[str, Any
                     result["detail"] = f"Azure health check failed ({resp.status_code})"
         else:
             base = settings.get("base_url") or "https://api.openai.com/v1"
+            _check_base_url(base)
             url = f"{base}/models"
             resp = requests.get(
                 url,

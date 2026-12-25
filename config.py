@@ -62,6 +62,13 @@ OLLAMA_HOST = os.getenv("OLLAMA_HOST") or os.getenv(
     "OLLAMA_BASE_URL", "http://localhost:11434"
 )
 
+# Extra host names that may be used over plain HTTP (comma-separated)
+LLM_HTTP_HOSTS = tuple(
+    host.strip().lower()
+    for host in os.getenv("LLM_HTTP_HOSTS", "").split(",")
+    if host.strip()
+)
+
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "")

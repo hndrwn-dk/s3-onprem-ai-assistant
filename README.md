@@ -370,6 +370,7 @@ We welcome contributions! Areas of interest:
 ## Security
 - Set an API key by exporting `API_KEY` or in `docker-compose.yml`. Protected endpoints require header `X-API-Key: <value>`.
 - LLM provider keys belong in `.env` (see `.env.example`) or the Streamlit Settings panel. `.env` is gitignored.
+- Provider base URLs must use `https://`. Plain `http://` is accepted for local and private hosts (`localhost`, private IP addresses, Compose service names, `.local` and `.internal` names). To allow another trusted host name, list it in `LLM_HTTP_HOSTS` (comma-separated), for example `ollama.corp.example.com`.
 - Configure allowed CORS origins via `CORS_ORIGINS` (comma-separated), for example `https://app.example.com`. The default is empty, which allows same-origin requests only.
 - Note: FAISS loading uses a configurable flag `ALLOW_DANGEROUS_DESERIALIZATION` (default true). Keep indices in a trusted location.
 

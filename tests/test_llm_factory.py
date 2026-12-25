@@ -2,7 +2,11 @@
 
 from unittest.mock import Mock, patch
 
+import pytest
+
 from llm_factory import (
+    LLMError,
+    get_llm_client,
     key_configured,
     normalize_ollama_base_url,
     provider_health,
@@ -78,3 +82,58 @@ def test_openai_health_without_key(mock_get):
         assert health["ok"] is False
         mock_get.assert_not_called()
     assert "api_key" not in health
+
+
+ACCEPTED = [
+    "https://llm.example.com/v1",
+    "http://localhost:11434",
+    "http://127.0.0.1:11434",
+    "http://[::1]:11434",
+    "http://192.168.1.20:8000/v1",
+    "http://ollama:11434",
+    "http://host.docker.internal:11434",
+    "http://listed.example.com/v1",
+]
+REFUSED = [
+    "http://llm.example.com/v1",
+    "http://8.8.8.8/v1",
+    "http://134744072/v1",
+    "http://localhost.example.com/v1",
+    "http://localhost@llm.example.com/v1",
+    "http://other.listed.example.com/v1",
+    "http://[bad",
+    "ftp://localhost",
+    "https://",
+    "llm.example.com/v1",
+]
+
+
+def _overrides(provider, url):
+    return {"provider": provider, "base_url": url, "api_key": "test-value"}
+
+
+@pytest.mark.parametrize("provider", ["ollama", "openai", "openai_compat"])
+@pytest.mark.parametrize("url", ACCEPTED)
+@patch("llm_factory.LLM_HTTP_HOSTS", ("listed.example.com",))
+@patch("llm_factory.requests.get")
+def test_base_url_accepted(mock_get, url, provider):
+    mock_get.return_value.status_code = 200
+    assert provider_health(_overrides(provider, url))["ok"] is True
+    assert mock_get.call_args.args[0].startswith(url)
+
+
+@pytest.mark.parametrize("provider", ["ollama", "openai", "openai_compat"])
+@pytest.mark.parametrize("url", REFUSED)
+@patch("llm_factory.LLM_HTTP_HOSTS", ("listed.example.com",))
+@patch("llm_factory.requests.post")
+@patch("llm_factory.requests.get")
+def test_base_url_refused(mock_get, mock_post, url, provider):
+    if provider != "ollama":
+        pytest.importorskip("openai")
+    health = provider_health(_overrides(provider, url))
+    assert health["ok"] is False
+    assert "Base URL" in health["detail"]
+    with pytest.raises(LLMError, match="Base URL"):
+        get_llm_client(_overrides(provider, url)).invoke("hello")
+    mock_get.assert_not_called()
+    mock_post.assert_not_called()

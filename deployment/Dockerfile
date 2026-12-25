@@ -23,11 +23,15 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
     pip install --no-cache-dir -r requirements.txt
 
-# Copy app code
-COPY . .
+# Copy app code only
+COPY *.py ./
 
-# Create required dirs
-RUN mkdir -p cache s3_all_docs docs
+# Run as an unprivileged user that owns only what the app writes to
+RUN useradd --create-home --uid 1000 app && \
+    mkdir -p cache s3_all_docs docs /home/app/.cache/huggingface && \
+    chown app:app /app && \
+    chown -R app:app cache s3_all_docs docs /home/app/.cache
+USER app
 
 EXPOSE 8000
 

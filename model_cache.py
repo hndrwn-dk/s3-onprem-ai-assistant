@@ -1,7 +1,7 @@
 # model_cache.py - Model caching for faster responses
 
-from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain_community.vectorstores import FAISS
+from langchain_huggingface import HuggingFaceEmbeddings
 from config import (
     VECTOR_INDEX_PATH,
     EMBED_MODEL,

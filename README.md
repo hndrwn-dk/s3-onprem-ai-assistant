@@ -78,7 +78,7 @@ s3_onprem_ai_assistant/
 └── 🗂️ Auto-generated
     ├── cache/                  # Response cache
     ├── s3_all_docs/           # Vector store
-    └── s3_all_chunks.pkl      # Document chunks
+    └── s3_all_chunks.jsonl    # Document chunks
 ```
 
 ---
@@ -332,7 +332,7 @@ python -c "from model_cache import ModelCache; print(ModelCache.get_load_times()
 
 ## 🧪 Tested Environment
 
-- ✅ **Python 3.8-3.11**
+- ✅ **Python 3.11**
 - ✅ **Ubuntu 20.04+ / CentOS 7+ / Windows 10+**
 - ✅ **LangChain 0.1+**
 - ✅ **Streamlit 1.29+**
@@ -370,7 +370,7 @@ We welcome contributions! Areas of interest:
 ## Security
 - Set an API key by exporting `API_KEY` or in `docker-compose.yml`. Protected endpoints require header `X-API-Key: <value>`.
 - LLM provider keys belong in `.env` (see `.env.example`) or the Streamlit Settings panel. `.env` is gitignored.
-- Configure allowed CORS origins via `CORS_ORIGINS` (comma-separated), default `*`.
+- Configure allowed CORS origins via `CORS_ORIGINS` (comma-separated), for example `https://app.example.com`. The default is empty, which allows same-origin requests only.
 - Note: FAISS loading uses a configurable flag `ALLOW_DANGEROUS_DESERIALIZATION` (default true). Keep indices in a trusted location.
 
 ## Docker Quickstart
@@ -389,6 +389,8 @@ curl -H "X-API-Key: $API_KEY" -X POST localhost:8000/ask \
 # Chat UI
 # http://localhost:8501
 ```
+
+Ports are published on `127.0.0.1` only. The chat UI has no login, so put an authenticating reverse proxy in front of it, and set `API_KEY`, before giving other machines access.
 
 ---
 

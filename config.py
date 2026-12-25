@@ -12,7 +12,7 @@ except ImportError:
 # Paths
 DOCS_PATH = "docs"
 VECTOR_INDEX_PATH = "s3_all_docs"
-CHUNKS_PATH = "s3_all_chunks.pkl"
+CHUNKS_PATH = "s3_all_chunks.jsonl"
 RECENT_QUESTIONS_FILE = "recent_questions.txt"
 CACHE_DIR = "cache"
 
@@ -72,7 +72,7 @@ AZURE_OPENAI_DEPLOYMENT = os.getenv("AZURE_OPENAI_DEPLOYMENT", "")
 AZURE_OPENAI_API_VERSION = os.getenv("AZURE_OPENAI_API_VERSION", "2024-02-15-preview")
 
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
-ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-3-5-haiku-20241022")
+ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-haiku-5-5")
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
@@ -103,8 +103,9 @@ MAX_FOLLOW_UPS = int(os.getenv("MAX_FOLLOW_UPS", "3"))
 
 # Security
 API_KEY = os.getenv("API_KEY", "")
+# Browser origins allowed to call the API. Empty means same-origin only.
 CORS_ORIGINS = [
-    o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()
+    o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()
 ]
 
 # FAISS loading safety

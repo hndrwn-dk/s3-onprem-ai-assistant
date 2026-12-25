@@ -37,6 +37,7 @@ ENV/
 cache/
 s3_all_docs/
 s3_all_chunks.pkl
+s3_all_chunks.jsonl
 recent_questions.txt
 
 # IDE

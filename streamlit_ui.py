@@ -21,6 +21,7 @@ from model_cache import ModelCache
 from prompts import SYSTEM_ASSISTANT
 from query_engine import prepare_query, suggest_follow_ups, summarize_document
 from response_cache import response_cache
+from text_formatter import display_stream, display_text
 from ui_theme import theme_css
 from utils import logger
 from validation import ValidationError, safe_filename, safe_query
@@ -88,10 +89,10 @@ def _render_citations(citations):
         for item in citations:
             page = f" page {item.get('page')}" if item.get("page") is not None else ""
             st.markdown(
-                f"**{item.get('filename', 'unknown')}**{page} "
+                f"**{display_text(item.get('filename', 'unknown'))}**{page} "
                 f"({item.get('origin', 'source')})"
             )
-            st.caption(item.get("excerpt", ""))
+            st.caption(display_text(item.get("excerpt", "")))
 
 
 def _run_query(question: str):
@@ -112,7 +113,7 @@ def _run_query(question: str):
 
     st.session_state.messages.append({"role": "user", "content": question})
     with st.chat_message("user"):
-        st.markdown(question)
+        st.markdown(display_text(question))
 
     memory = ConversationMemory.from_dicts(st.session_state.messages)
     overrides = _overrides()
@@ -133,7 +134,7 @@ def _run_query(question: str):
             )
         except ValidationError as exc:
             status.empty()
-            st.error(str(exc))
+            st.error(display_text(exc))
             return
 
         citations = [item.to_dict() for item in prepared.citations]
@@ -141,24 +142,27 @@ def _run_query(question: str):
         if prepared.cached_answer is not None:
             status.empty()
             answer = prepared.cached_answer
-            st.markdown(answer)
+            st.markdown(display_text(answer))
         else:
             status.caption("Generating answer...")
             from llm_factory import get_llm_client
 
             llm = get_llm_client(overrides)
 
+            tokens = []
+
             def _tokens():
                 for token in llm.stream(prepared.prompt, system=SYSTEM_ASSISTANT):
+                    tokens.append(token)
                     yield token
 
             try:
-                streamed = st.write_stream(_tokens())
-                answer = streamed if isinstance(streamed, str) else "".join(streamed)
+                st.write_stream(display_stream(_tokens()))
+                answer = "".join(tokens)
             except Exception as exc:
                 status.empty()
                 logger.error("Stream failed: %s", exc)
-                st.error(f"Generation failed: {exc}")
+                st.error(display_text(f"Generation failed: {exc}"))
                 return
             status.empty()
             if prepared.use_cache and answer:
@@ -197,9 +201,11 @@ with st.sidebar:
     provider = st.selectbox(
         "LLM provider",
         options=list(VALID_PROVIDERS),
-        index=list(VALID_PROVIDERS).index(st.session_state.provider)
-        if st.session_state.provider in VALID_PROVIDERS
-        else 0,
+        index=(
+            list(VALID_PROVIDERS).index(st.session_state.provider)
+            if st.session_state.provider in VALID_PROVIDERS
+            else 0
+        ),
         format_func=lambda value: PROVIDER_LABELS.get(value, value),
     )
     if provider != st.session_state.provider:
@@ -224,7 +230,8 @@ with st.sidebar:
         st.session_state.base_url = st.text_input(
             "Base URL",
             value=st.session_state.base_url,
-            help="Optional. Ollama host or OpenAI-compatible endpoint.",
+            help="Optional. Ollama host or OpenAI-compatible endpoint. "
+            "A custom endpoint needs its own API key.",
         )
     if provider == "azure":
         st.session_state.azure_endpoint = st.text_input(
@@ -237,9 +244,11 @@ with st.sidebar:
     st.session_state.search_mode = st.selectbox(
         "Search mode",
         options=list(VALID_SEARCH_MODES),
-        index=list(VALID_SEARCH_MODES).index(st.session_state.search_mode)
-        if st.session_state.search_mode in VALID_SEARCH_MODES
-        else 0,
+        index=(
+            list(VALID_SEARCH_MODES).index(st.session_state.search_mode)
+            if st.session_state.search_mode in VALID_SEARCH_MODES
+            else 0
+        ),
     )
     st.session_state.temperature = st.slider(
         "Temperature", 0.0, 1.0, float(st.session_state.temperature), 0.05
@@ -256,7 +265,7 @@ with st.sidebar:
     ok = bool(health.get("ok"))
     st.markdown(
         f"**Provider:** {'Ready' if ok else 'Unavailable'}  \n"
-        f"{health.get('detail') or 'No health details yet.'}"
+        f"{display_text(health.get('detail') or 'No health details yet.')}"
     )
     st.caption(
         f"Key configured: {'yes' if key_configured(_overrides()) else 'no'} | "
@@ -292,7 +301,7 @@ with st.sidebar:
                 ModelCache.get_vector_store()
                 st.success("Knowledge base updated")
             except Exception as exc:
-                st.error(f"Index rebuild failed: {exc}")
+                st.error(display_text(f"Index rebuild failed: {exc}"))
 
     doc_files = []
     docs_dir = Path(DOCS_PATH)
@@ -323,7 +332,7 @@ with st.sidebar:
                 )
                 st.rerun()
             except Exception as exc:
-                st.error(str(exc))
+                st.error(display_text(exc))
 
     st.divider()
     col_a, col_b = st.columns(2)
@@ -357,11 +366,13 @@ m1, m2, m3, m4 = st.columns(4)
 with m1:
     latency = meta.get("latency")
     st.markdown(
-        f'<div class="metric-card"><div class="metric-label">Last query</div>'
-        f'<div class="metric-value">{latency:.2f}s</div></div>'
-        if latency is not None
-        else '<div class="metric-card"><div class="metric-label">Last query</div>'
-        '<div class="metric-value">--</div></div>',
+        (
+            f'<div class="metric-card"><div class="metric-label">Last query</div>'
+            f'<div class="metric-value">{latency:.2f}s</div></div>'
+            if latency is not None
+            else '<div class="metric-card"><div class="metric-label">Last query</div>'
+            '<div class="metric-value">--</div></div>'
+        ),
         unsafe_allow_html=True,
     )
 with m2:
@@ -388,7 +399,7 @@ with m4:
 
 for index, message in enumerate(st.session_state.messages):
     with st.chat_message(message.get("role", "assistant")):
-        st.markdown(message.get("content", ""))
+        st.markdown(display_text(message.get("content", "")))
         if message.get("source"):
             st.caption(f"Source: {message['source']}")
         _render_citations(message.get("citations") or [])
@@ -396,7 +407,9 @@ for index, message in enumerate(st.session_state.messages):
         if message.get("role") == "assistant" and follow_ups:
             cols = st.columns(min(3, len(follow_ups)))
             for fu_index, suggestion in enumerate(follow_ups):
-                if cols[fu_index].button(suggestion, key=f"hist_fu_{index}_{fu_index}"):
+                if cols[fu_index].button(
+                    display_text(suggestion), key=f"hist_fu_{index}_{fu_index}"
+                ):
                     st.session_state.pending_prompt = suggestion
                     st.rerun()
 
